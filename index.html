@@ -1,0 +1,622 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador de Bateria - Só Hoje (Jota Quest)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Fontes -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@300;400;600&family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        /* IDENTIDADE VISUAL NEON */
+        body {
+            font-family: 'Nunito', sans-serif;
+            background-color: #0f172a;
+            background-image: radial-gradient(circle at 50% 50%, #1e293b 1px, transparent 1px);
+            background-size: 30px 30px;
+            color: white;
+            -webkit-font-smoothing: antialiased;
+        }
+        
+        h1, h2, h3, .fun-font { font-family: 'Fredoka', cursive; }
+        .gpu-accelerated { transform: translateZ(0); will-change: transform; }
+        .neon-text { text-shadow: 0 0 10px rgba(148, 163, 184, 0.6); }
+        
+        /* Luzes Indicadoras */
+        .metronome-active {
+            background-color: #eab308;
+            box-shadow: 0 0 15px #eab308;
+            transform: scale(1.1);
+        }
+        .indicator-idle {
+            background-color: #1e293b;
+            opacity: 0.5;
+            transform: scale(1);
+        }
+
+        /* Cores dos Instrumentos */
+        .neon-box-green { box-shadow: 0 0 10px rgba(34, 197, 94, 0.3), inset 0 0 5px rgba(34, 197, 94, 0.1); border-color: #22c55e !important; }
+        .neon-box-yellow { box-shadow: 0 0 10px rgba(250, 204, 21, 0.3), inset 0 0 5px rgba(250, 204, 21, 0.1); border-color: #facc15 !important; }
+        .neon-box-blue { box-shadow: 0 0 10px rgba(99, 102, 241, 0.3), inset 0 0 5px rgba(99, 102, 241, 0.1); border-color: #6366f1 !important; }
+        .neon-box-red { box-shadow: 0 0 10px rgba(239, 68, 68, 0.3), inset 0 0 5px rgba(239, 68, 68, 0.1); border-color: #ef4444 !important; }
+
+        .beat-active {
+            transform: scale(1.15) translateZ(0);
+            filter: brightness(1.5);
+            z-index: 20;
+            transition: transform 0.05s ease-out;
+        }
+
+        .grid-btn {
+            transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+            transform: translateZ(0);
+        }
+        .grid-btn:active { transform: scale(0.95); }
+
+        /* Estilo para Botão Metrônomo Ativo */
+        .btn-metronome-on {
+            background: linear-gradient(to right, #d97706, #b45309);
+            box-shadow: 0 0 10px rgba(217, 119, 6, 0.5);
+            border-color: #f59e0b;
+        }
+
+        ::-webkit-scrollbar { height: 8px; }
+        ::-webkit-scrollbar-track { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #475569; border-radius: 4px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center p-2 md:p-4">
+
+    <!-- Cabeçalho -->
+    <header class="text-center mb-6 mt-2 md:mt-4 gpu-accelerated">
+        <h1 class="text-3xl md:text-5xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-orange-400 to-red-500 fun-font mb-2">
+            Música: Só Hoje (Jota Quest)
+        </h1>
+        <p class="text-slate-400 font-bold uppercase tracking-widest text-[10px] md:text-xs">Estude as partes separadas da partitura!</p>
+    </header>
+
+    <!-- Painel Superior: Luzes e BPM -->
+    <div class="w-full max-w-4xl flex flex-col md:flex-row gap-4 justify-between items-stretch mb-6">
+        
+        <!-- Indicador de Pulso (Visual) -->
+        <div class="bg-slate-900/80 border border-slate-700 p-3 md:p-4 rounded-2xl flex-1 flex justify-center items-center gap-4 md:gap-6 shadow-inner">
+            <div class="text-right">
+                <span class="text-[10px] md:text-xs font-bold text-slate-400 uppercase block">Tempo</span>
+                <span id="beat-counter" class="text-2xl md:text-3xl font-bold fun-font text-white">1</span>
+            </div>
+            <div id="light-1" class="indicator-idle w-5 h-5 md:w-6 md:h-6 rounded-full border-2 border-slate-600 transition-all duration-75"></div>
+            <div id="light-2" class="indicator-idle w-5 h-5 md:w-6 md:h-6 rounded-full border-2 border-slate-600 transition-all duration-75"></div>
+            <div id="light-3" class="indicator-idle w-5 h-5 md:w-6 md:h-6 rounded-full border-2 border-slate-600 transition-all duration-75"></div>
+            <div id="light-4" class="indicator-idle w-5 h-5 md:w-6 md:h-6 rounded-full border-2 border-slate-600 transition-all duration-75"></div>
+        </div>
+
+        <!-- Controles Principais -->
+        <div class="bg-slate-800/90 backdrop-blur-md p-3 md:p-4 rounded-2xl shadow-xl flex-2 border border-slate-700 flex flex-wrap gap-3 md:gap-4 justify-center items-center relative">
+            
+            <div class="absolute -top-3 right-4 bg-red-600 text-white text-[9px] md:text-[10px] font-bold px-2 py-0.5 rounded-full shadow-lg uppercase tracking-wider animate-pulse">
+                📱 iPhone: Desative a chave lateral de silêncio
+            </div>
+
+            <button id="playBtn" class="bg-gradient-to-r from-green-500 to-emerald-600 hover:from-green-400 hover:to-emerald-500 text-white px-5 py-2 md:px-6 md:py-3 rounded-xl font-bold shadow-lg transform active:scale-95 transition flex items-center gap-2 fun-font text-lg md:text-xl min-w-[120px] justify-center">
+                <span id="playIcon">▶</span> <span id="playText">TOCAR</span>
+            </button>
+
+            <!-- Controle de BPM -->
+            <div class="flex flex-col items-center bg-slate-900/50 px-3 py-2 rounded-xl border border-slate-700 flex-1 min-w-[200px]">
+                <div class="flex items-center gap-2 w-full justify-between mb-1 md:mb-2">
+                    <label class="text-[9px] md:text-[10px] text-slate-400 uppercase tracking-wider font-bold">Velocidade (BPM)</label>
+                    <span id="bpmDisplay" class="font-mono text-lg md:text-xl font-bold text-orange-400 bg-slate-800 px-2 rounded">72</span>
+                </div>
+                
+                <div class="flex items-center gap-2 mb-2 w-full">
+                    <span class="text-xs">🐢</span>
+                    <input type="range" id="bpm" min="40" max="180" value="72" class="flex-1 h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-orange-500">
+                    <span class="text-xs">🐇</span>
+                </div>
+
+                <div class="flex gap-1 md:gap-2 w-full justify-between">
+                    <button onclick="setBPM(60)" class="text-[10px] md:text-xs bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-300 transition flex-1 text-center font-bold">60 Treino</button>
+                    <button onclick="setBPM(72)" class="text-[10px] md:text-xs bg-orange-900/50 hover:bg-orange-800/80 border border-orange-700/50 px-2 py-1 rounded text-orange-300 transition flex-1 text-center font-bold">72 Original</button>
+                    <button onclick="setBPM(90)" class="text-[10px] md:text-xs bg-slate-700 hover:bg-slate-600 px-2 py-1 rounded text-slate-300 transition flex-1 text-center font-bold">90 Rápido</button>
+                </div>
+            </div>
+
+            <button id="metronomeBtn" class="bg-slate-700 border-2 border-slate-600 hover:bg-slate-600 text-white px-3 py-2 md:px-4 rounded-xl font-bold shadow transition flex flex-col items-center justify-center h-full">
+                <span class="text-base md:text-lg">⏱️</span> 
+                <span class="text-[8px] md:text-[10px] uppercase">Click</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Seletor de Desafios (Partes da Música) -->
+    <div class="w-full max-w-4xl mb-6 grid grid-cols-3 gap-2 md:gap-3 gpu-accelerated">
+        <button onclick="loadLessonRhythm('verso')" class="bg-slate-800/80 hover:bg-blue-900/40 border border-slate-700 hover:border-blue-500 p-2 md:p-3 rounded-xl text-left transition group shadow-md relative overflow-hidden flex flex-col items-center md:items-start text-center md:text-left">
+            <div class="hidden md:block absolute top-0 right-0 bg-blue-600 text-[10px] px-2 py-1 rounded-bl-lg font-bold text-white">PASSO 1</div>
+            <div class="text-2xl md:text-3xl mb-1 group-hover:scale-110 transition origin-center md:origin-left">🥁</div>
+            <h3 class="font-bold text-blue-300 fun-font text-xs md:text-lg leading-tight">O Verso</h3>
+            <p class="text-[9px] md:text-[11px] text-slate-400 font-bold uppercase mt-1 hidden md:block">O Groove principal</p>
+        </button>
+        
+        <button onclick="loadLessonRhythm('virada')" class="bg-slate-800/80 hover:bg-yellow-900/40 border border-slate-700 hover:border-yellow-500 p-2 md:p-3 rounded-xl text-left transition group shadow-md flex flex-col items-center md:items-start text-center md:text-left relative overflow-hidden">
+            <div class="hidden md:block absolute top-0 right-0 bg-yellow-600 text-[10px] px-2 py-1 rounded-bl-lg font-bold text-white">PASSO 2</div>
+            <div class="text-2xl md:text-3xl mb-1 group-hover:scale-110 transition origin-center md:origin-left">🌪️</div>
+            <h3 class="font-bold text-yellow-300 fun-font text-xs md:text-lg leading-tight">A Virada</h3>
+            <p class="text-[9px] md:text-[11px] text-slate-400 font-bold uppercase mt-1 hidden md:block">Preparação pro refrão</p>
+        </button>
+        
+        <button onclick="loadLessonRhythm('refrao')" class="bg-slate-800/80 hover:bg-green-900/40 border border-slate-700 hover:border-green-500 p-2 md:p-3 rounded-xl text-left transition group shadow-md flex flex-col items-center md:items-start text-center md:text-left relative overflow-hidden">
+            <div class="hidden md:block absolute top-0 right-0 bg-green-600 text-[10px] px-2 py-1 rounded-bl-lg font-bold text-white">PASSO 3</div>
+            <div class="text-2xl md:text-3xl mb-1 group-hover:scale-110 transition origin-center md:origin-left">💥</div>
+            <h3 class="font-bold text-green-300 fun-font text-xs md:text-lg leading-tight">O Refrão</h3>
+            <p class="text-[9px] md:text-[11px] text-slate-400 font-bold uppercase mt-1 hidden md:block">Prato forte no tempo 1</p>
+        </button>
+    </div>
+
+    <!-- SEQUENCIADOR (GRID) COM 4 LINHAS -->
+    <div class="bg-slate-800 p-2 md:p-4 rounded-2xl md:rounded-3xl shadow-2xl border border-slate-700 w-full max-w-4xl relative mb-6 mt-4">
+        <div class="w-full">
+            
+            <div class="flex justify-between items-end mb-2 ml-[58px] md:ml-[108px] pr-1 md:pr-2">
+                <span class="text-[9px] md:text-xs text-slate-500 font-bold">TEMPO:</span>
+                <button id="clearBtn" class="text-red-400 hover:text-red-300 hover:bg-red-900/30 text-[9px] md:text-xs font-bold border border-red-900/50 px-2 py-1 rounded transition">LIMPAR TUDO</button>
+            </div>
+
+            <!-- Marcadores de Tempo -->
+            <div class="flex mb-2 md:mb-3 ml-[58px] md:ml-[108px] border-b border-slate-600 pb-1 md:pb-2">
+                <div class="flex-1 text-center text-slate-300 font-bold text-sm md:text-2xl fun-font bg-slate-900/50 rounded-t mx-0.5 md:mx-1 pt-1">1</div>
+                <div class="flex-1 text-center text-slate-500 font-bold text-xs md:text-lg pt-1.5 md:pt-2 mx-0.5 md:mx-1">e</div>
+                <div class="flex-1 text-center text-slate-300 font-bold text-sm md:text-2xl fun-font bg-slate-900/50 rounded-t mx-0.5 md:mx-1 pt-1">2</div>
+                <div class="flex-1 text-center text-slate-500 font-bold text-xs md:text-lg pt-1.5 md:pt-2 mx-0.5 md:mx-1">e</div>
+                <div class="flex-1 text-center text-slate-300 font-bold text-sm md:text-2xl fun-font bg-slate-900/50 rounded-t mx-0.5 md:mx-1 pt-1">3</div>
+                <div class="flex-1 text-center text-slate-500 font-bold text-xs md:text-lg pt-1.5 md:pt-2 mx-0.5 md:mx-1">e</div>
+                <div class="flex-1 text-center text-slate-300 font-bold text-sm md:text-2xl fun-font bg-slate-900/50 rounded-t mx-0.5 md:mx-1 pt-1">4</div>
+                <div class="flex-1 text-center text-slate-500 font-bold text-xs md:text-lg pt-1.5 md:pt-2 mx-0.5 md:mx-1">e</div>
+            </div>
+
+            <!-- LINHA PRATO (CRASH) -->
+            <div class="flex items-center mb-2 md:mb-3 p-1 rounded-lg bg-slate-900/40 border border-slate-700/50">
+                <div class="w-[50px] md:w-[100px] flex-shrink-0 text-center border-r border-slate-700 mr-1 md:mr-2 flex flex-col items-center justify-center">
+                    <span class="text-xl md:text-3xl block drop-shadow-md">🟢</span>
+                    <span class="text-[7px] md:text-[10px] font-bold text-green-400 uppercase mt-1 hidden md:block">PRATO</span>
+                </div>
+                <div id="row-crash" class="flex-1 flex gap-1 md:gap-2"></div>
+            </div>
+
+            <!-- LINHA CHIMBAL -->
+            <div class="flex items-center mb-2 md:mb-3 p-1 rounded-lg bg-slate-900/40 border border-slate-700/50">
+                <div class="w-[50px] md:w-[100px] flex-shrink-0 text-center border-r border-slate-700 mr-1 md:mr-2 flex flex-col items-center justify-center">
+                    <span class="text-xl md:text-3xl block drop-shadow-md">🟡</span>
+                    <span class="text-[7px] md:text-[10px] font-bold text-yellow-400 uppercase mt-1 hidden md:block">CHIMBAL</span>
+                </div>
+                <div id="row-hihat" class="flex-1 flex gap-1 md:gap-2"></div>
+            </div>
+
+            <!-- LINHA CAIXA -->
+            <div class="flex items-center mb-2 md:mb-3 p-1 rounded-lg bg-slate-900/40 border border-slate-700/50">
+                <div class="w-[50px] md:w-[100px] flex-shrink-0 text-center border-r border-slate-700 mr-1 md:mr-2 flex flex-col items-center justify-center">
+                    <span class="text-xl md:text-3xl block drop-shadow-md">🔵</span>
+                    <span class="text-[7px] md:text-[10px] font-bold text-blue-400 uppercase mt-1 hidden md:block">CAIXA</span>
+                </div>
+                <div id="row-snare" class="flex-1 flex gap-1 md:gap-2"></div>
+            </div>
+
+            <!-- LINHA BUMBO -->
+            <div class="flex items-center p-1 rounded-lg bg-slate-900/40 border border-slate-700/50">
+                <div class="w-[50px] md:w-[100px] flex-shrink-0 text-center border-r border-slate-700 mr-1 md:mr-2 flex flex-col items-center justify-center">
+                    <span class="text-xl md:text-3xl block drop-shadow-md">🔴</span>
+                    <span class="text-[7px] md:text-[10px] font-bold text-red-400 uppercase mt-1 hidden md:block">BUMBO</span>
+                </div>
+                <div id="row-kick" class="flex-1 flex gap-1 md:gap-2"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SOBRE A AULA E INSTRUÇÕES -->
+    <div class="w-full max-w-4xl bg-slate-800/80 border border-slate-700 p-4 md:p-6 rounded-2xl shadow-xl gpu-accelerated mb-12">
+        <h3 class="text-white font-bold fun-font text-xl md:text-2xl mb-4 flex items-center gap-2 border-b border-slate-700 pb-2 md:pb-3">
+            <span>🎸</span> Como Tocar as Partes da Música
+        </h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 text-sm md:text-base text-slate-300 leading-relaxed">
+            
+            <div class="space-y-4">
+                <div class="bg-slate-900/50 p-4 rounded-xl border-l-4 border-blue-500">
+                    <h4 class="text-blue-400 font-bold mb-1 uppercase text-xs tracking-wider">🥁 1. O Verso (Groove Base)</h4>
+                    <p class="text-sm">É a batida que segura a música inteira! O segredo está no bumbo tocando no contratempo (exatamente na letra "e" depois do tempo 2). Treine até ficar automático.</p>
+                </div>
+                
+                <div class="bg-slate-900/50 p-4 rounded-xl border-l-4 border-yellow-500">
+                    <h4 class="text-yellow-400 font-bold mb-1 uppercase text-xs tracking-wider">🌪️ 2. A Virada</h4>
+                    <p class="text-sm">Antes do refrão, o baterista para de bater o chimbal e usa as duas mãos para <strong>"rufar" na caixa</strong> nos tempos 3 e 4. Isso cria uma tensão incrível que avisa: "O refrão vai começar!"</p>
+                </div>
+            </div>
+
+            <div class="space-y-4">
+                <div class="bg-slate-900/50 p-4 rounded-xl border-l-4 border-green-500">
+                    <h4 class="text-green-400 font-bold mb-1 uppercase text-xs tracking-wider">💥 3. O Refrão</h4>
+                    <p class="text-sm">É igual ao Verso, mas no primeiríssimo tempo (no número 1) você ataca o <strong>Prato (Crash)</strong> com toda a força junto com o bumbo, para a música explodir!</p>
+                </div>
+
+                <div class="mt-4 pt-4 border-t border-slate-700/50">
+                    <h4 class="text-white font-bold mb-1 uppercase text-xs tracking-wider flex items-center gap-1">
+                        <span>🏆</span> Desafio Final
+                    </h4>
+                    <p class="text-xs md:text-sm">
+                        Coloque no YouTube "Só Hoje" do Jota Quest. O aluno deve tentar emendar mentalmente: Tocar o <strong>Verso</strong>, fazer a <strong>Virada</strong> na hora certa e cair no <strong>Refrão</strong> batendo no prato!
+                    </p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- SVGs Ocultos para as notas no Grid -->
+    <div style="display:none;">
+        <!-- PRATO CRASH (Verde) -->
+        <svg id="svg-crash" viewBox="0 0 100 100" class="w-full h-full p-1 md:p-2">
+            <line x1="50" y1="20" x2="50" y2="90" stroke="#9ca3af" stroke-width="3"/>
+            <ellipse cx="50" cy="20" rx="45" ry="8" fill="#fde047" stroke="#eab308" stroke-width="3"/>
+            <path d="M 10 20 L 90 20" stroke="#ca8a04" stroke-width="2"/>
+        </svg>
+
+        <!-- CHIMBAL (Amarelo) -->
+        <svg id="svg-hihat" viewBox="0 0 100 100" class="w-full h-full p-1 md:p-2">
+            <line x1="50" y1="20" x2="50" y2="90" stroke="#9ca3af" stroke-width="3"/>
+            <line x1="30" y1="90" x2="70" y2="90" stroke="#9ca3af" stroke-width="3"/>
+            <line x1="50" y1="80" x2="70" y2="95" stroke="#9ca3af" stroke-width="3"/>
+            <ellipse cx="50" cy="40" rx="35" ry="6" fill="#fef08a" stroke="#eab308" stroke-width="2"/>
+            <ellipse cx="50" cy="35" rx="35" ry="6" fill="#fef08a" stroke="#eab308" stroke-width="2"/>
+        </svg>
+
+        <!-- CAIXA (Azul) -->
+        <svg id="svg-snare" viewBox="0 0 100 100" class="w-full h-full p-1 md:p-2">
+            <path d="M50 60 L30 90 M50 60 L70 90" stroke="#9CA3AF" stroke-width="3" stroke-linecap="round"/>
+            <rect x="20" y="35" width="60" height="25" rx="3" fill="#E0E7FF" stroke="#4F46E5" stroke-width="3"/>
+            <line x1="20" y1="47" x2="80" y2="47" stroke="#4F46E5" stroke-width="1"/>
+            <line x1="35" y1="15" x2="65" y2="35" stroke="#94a3b8" stroke-width="4" stroke-linecap="round"/>
+        </svg>
+
+        <!-- BUMBO (Vermelho) -->
+        <svg id="svg-kick" viewBox="0 0 100 100" class="w-full h-full p-1 md:p-2">
+            <circle cx="50" cy="50" r="35" fill="#FEE2E2" stroke="#DC2626" stroke-width="4"/>
+            <circle cx="50" cy="50" r="30" stroke="#DC2626" stroke-width="1" stroke-dasharray="4 4"/>
+            <rect x="55" y="60" width="10" height="25" rx="2" fill="#374151" transform="rotate(-15 55 80)"/>
+            <line x1="50" y1="50" x2="60" y2="75" stroke="#374151" stroke-width="4"/>
+        </svg>
+
+        <!-- Vazio (Traço) -->
+        <svg id="svg-empty" viewBox="0 0 100 100" class="w-full h-full opacity-20 p-1 md:p-2">
+            <circle cx="50" cy="50" r="10" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="2 2"/>
+        </svg>
+    </div>
+
+    <script>
+        // --- MOTOR DE ÁUDIO ---
+        let audioCtx;
+        
+        let audioUnlocked = false;
+        function unlockAudio() {
+            if (audioUnlocked) return;
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const buffer = audioCtx.createBuffer(1, 1, 22050);
+            const source = audioCtx.createBufferSource();
+            source.buffer = buffer;
+            source.connect(audioCtx.destination);
+            source.start(0);
+            
+            audioUnlocked = true;
+            document.body.removeEventListener('touchstart', unlockAudio);
+            document.body.removeEventListener('click', unlockAudio);
+        }
+        document.body.addEventListener('touchstart', unlockAudio, false);
+        document.body.addEventListener('click', unlockAudio, false);
+
+        function initAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        // --- SINTETIZADORES ---
+        function playCrash(time) {
+            // Ruído branco longo (chiado do prato)
+            const bufferSize = audioCtx.sampleRate * 2.0; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) { 
+                // Decaimento natural do chiado
+                data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.4)); 
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass'; 
+            filter.frequency.value = 4000;
+            const gain = audioCtx.createGain();
+            noise.connect(filter); filter.connect(gain); gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.8, time);
+            gain.gain.exponentialRampToValueAtTime(0.01, time + 2.0); 
+            noise.start(time);
+
+            // Adiciona um "Brilho" metálico no ataque
+            const osc1 = audioCtx.createOscillator();
+            const osc2 = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            osc1.type = 'square'; osc2.type = 'square';
+            osc1.frequency.setValueAtTime(800, time);
+            osc2.frequency.setValueAtTime(1200, time);
+            osc1.connect(oscGain); osc2.connect(oscGain);
+            oscGain.connect(audioCtx.destination);
+            oscGain.gain.setValueAtTime(0.3, time);
+            oscGain.gain.exponentialRampToValueAtTime(0.01, time + 1.5);
+            osc1.start(time); osc2.start(time);
+            osc1.stop(time + 1.5); osc2.stop(time + 1.5);
+        }
+
+        function playHiHat(time) {
+            const bufferSize = audioCtx.sampleRate * 0.1; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const bandpass = audioCtx.createBiquadFilter();
+            bandpass.type = 'bandpass'; bandpass.frequency.value = 10000;
+            const gain = audioCtx.createGain();
+            noise.connect(bandpass); bandpass.connect(gain); gain.connect(audioCtx.destination);
+            gain.gain.setValueAtTime(0.5, time);
+            gain.gain.exponentialRampToValueAtTime(0.01, time + 0.05); 
+            noise.start(time);
+        }
+
+        function playSnare(time) {
+            const bufferSize = audioCtx.sampleRate * 0.2; 
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) { data[i] = Math.random() * 2 - 1; }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'highpass'; filter.frequency.value = 1000;
+            const noiseGain = audioCtx.createGain();
+            noise.connect(filter); filter.connect(noiseGain); noiseGain.connect(audioCtx.destination);
+            noiseGain.gain.setValueAtTime(0.6, time);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, time + 0.2);
+            noise.start(time);
+
+            const osc = audioCtx.createOscillator();
+            const oscGain = audioCtx.createGain();
+            osc.type = 'triangle';
+            osc.connect(oscGain); oscGain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(250, time);
+            osc.frequency.exponentialRampToValueAtTime(100, time + 0.1);
+            oscGain.gain.setValueAtTime(0.5, time);
+            oscGain.gain.exponentialRampToValueAtTime(0.01, time + 0.1);
+            osc.start(time); osc.stop(time + 0.2);
+        }
+
+        function playKick(time) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.frequency.setValueAtTime(150, time); 
+            osc.frequency.exponentialRampToValueAtTime(0.01, time + 0.5); 
+            gain.gain.setValueAtTime(1, time); 
+            gain.gain.exponentialRampToValueAtTime(0.01, time + 0.5);
+            osc.start(time); osc.stop(time + 0.5);
+        }
+
+        function playClick(time, isAccent) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(isAccent ? 1200 : 800, time);
+            gain.gain.setValueAtTime(0.5, time);
+            gain.gain.exponentialRampToValueAtTime(0.001, time + 0.05);
+            osc.start(time); osc.stop(time + 0.05);
+        }
+
+        // --- ESTADO DA APLICAÇÃO ---
+        const STEPS = 8;
+        let isPlaying = false;
+        let isMetronomeOn = false;
+        let currentStep = 0;
+        let nextNoteTime = 0.0;
+        let bpm = 72;
+        
+        let grid = {
+            crash: [0,0,0,0,0,0,0,0],
+            hihat: [0,0,0,0,0,0,0,0],
+            snare: [0,0,0,0,0,0,0,0],
+            kick:  [0,0,0,0,0,0,0,0]
+        };
+
+        const svgCrash = document.getElementById('svg-crash').outerHTML;
+        const svgHiHat = document.getElementById('svg-hihat').outerHTML;
+        const svgSnare = document.getElementById('svg-snare').outerHTML;
+        const svgKick  = document.getElementById('svg-kick').outerHTML;
+        const svgEmpty = document.getElementById('svg-empty').outerHTML;
+
+        // Renderiza botões no Grid
+        function createRow(inst, id, activeSvg) {
+            const container = document.getElementById(id);
+            container.innerHTML = '';
+            grid[inst].forEach((state, i) => {
+                const btn = document.createElement('button');
+                const isMainBeat = i % 2 === 0; 
+                
+                let cls = "grid-btn relative w-full h-10 md:h-14 rounded-md md:rounded-xl flex items-center justify-center border md:border-2 overflow-hidden mx-0.5 md:mx-1 ";
+                
+                if (inst === 'crash') cls += state ? "neon-box-green bg-green-900/30 border-green-500" : (isMainBeat ? "border-slate-600 bg-slate-700/30" : "border-slate-800 bg-slate-800/50 opacity-40");
+                else if (inst === 'hihat') cls += state ? "neon-box-yellow bg-yellow-900/30 border-yellow-500" : (isMainBeat ? "border-slate-600 bg-slate-700/30" : "border-slate-800 bg-slate-800/50 opacity-40");
+                else if (inst === 'snare') cls += state ? "neon-box-blue bg-blue-900/30 border-blue-500" : (isMainBeat ? "border-slate-600 bg-slate-700/30" : "border-slate-800 bg-slate-800/50 opacity-40");
+                else cls += state ? "neon-box-red bg-red-900/30 border-red-500" : (isMainBeat ? "border-slate-600 bg-slate-700/30" : "border-slate-800 bg-slate-800/50 opacity-40");
+
+                btn.className = cls;
+                btn.innerHTML = state ? activeSvg : svgEmpty;
+                btn.id = `c-${inst}-${i}`;
+                btn.onclick = () => { grid[inst][i] ^= 1; render(); };
+                container.appendChild(btn);
+            });
+        }
+
+        function render() {
+            createRow('crash', 'row-crash', svgCrash);
+            createRow('hihat', 'row-hihat', svgHiHat);
+            createRow('snare', 'row-snare', svgSnare);
+            createRow('kick', 'row-kick', svgKick);
+        }
+
+        function nextNote() {
+            const secondsPerBeat = 60.0 / bpm;
+            nextNoteTime += 0.5 * secondsPerBeat;
+            currentStep = (currentStep + 1) % STEPS;
+        }
+
+        function scheduleNote(step, time) {
+            if (grid.crash[step]) playCrash(time);
+            if (grid.kick[step]) playKick(time);
+            if (grid.snare[step]) playSnare(time);
+            if (grid.hihat[step]) playHiHat(time);
+            
+            if (isMetronomeOn && step % 2 === 0) {
+                const isAccent = (step === 0); 
+                playClick(time, isAccent);
+            }
+
+            const delay = (time - audioCtx.currentTime) * 1000;
+            setTimeout(() => { updateVisuals(step); }, delay);
+        }
+
+        function updateVisuals(step) {
+            if (step % 2 === 0) {
+                const beatNumber = (step / 2) + 1;
+                document.getElementById('beat-counter').innerText = beatNumber;
+                
+                for(let i=1; i<=4; i++) {
+                    const light = document.getElementById(`light-${i}`);
+                    if(i === beatNumber) {
+                        light.className = "metronome-active w-5 h-5 md:w-6 md:h-6 rounded-full border-2 border-yellow-200 transition-all duration-75";
+                        setTimeout(() => { light.className = "indicator-idle w-5 h-5 md:w-6 md:h-6 rounded-full border-2 border-slate-600 transition-all duration-300"; }, 150);
+                    }
+                }
+            } else {
+                document.getElementById('beat-counter').innerText = "&";
+            }
+
+            ['crash', 'hihat', 'snare', 'kick'].forEach(inst => {
+                const el = document.getElementById(`c-${inst}-${step}`);
+                if(el) {
+                    const originalBg = el.style.backgroundColor;
+                    el.style.backgroundColor = 'rgba(255,255,255,0.2)';
+                    setTimeout(() => el.style.backgroundColor = originalBg, 100);
+                }
+
+                if (el && grid[inst][step]) {
+                    const svg = el.querySelector('svg');
+                    if(svg) {
+                        svg.classList.add('beat-active');
+                        setTimeout(() => svg.classList.remove('beat-active'), 150);
+                    }
+                }
+            });
+        }
+
+        function scheduler() {
+            while (nextNoteTime < audioCtx.currentTime + 0.1) {
+                scheduleNote(currentStep, nextNoteTime);
+                nextNote();
+            }
+            if (isPlaying) requestAnimationFrame(scheduler);
+        }
+
+        function play() {
+            unlockAudio();
+            initAudio();
+            isPlaying = !isPlaying;
+            const btn = document.getElementById('playBtn');
+            const txt = document.getElementById('playText');
+            const icon = document.getElementById('playIcon');
+            
+            if (isPlaying) {
+                currentStep = 0;
+                nextNoteTime = audioCtx.currentTime + 0.05;
+                scheduler();
+                btn.classList.replace('from-green-500', 'from-red-500');
+                btn.classList.replace('to-emerald-600', 'to-red-700');
+                btn.classList.replace('hover:from-green-400', 'hover:from-red-400');
+                btn.classList.replace('hover:to-emerald-500', 'hover:to-red-600');
+                icon.innerText = '⏹';
+                txt.innerText = 'PARAR';
+            } else {
+                btn.classList.replace('from-red-500', 'from-green-500');
+                btn.classList.replace('to-red-700', 'to-emerald-600');
+                btn.classList.replace('hover:from-red-400', 'hover:from-green-400');
+                btn.classList.replace('hover:to-red-600', 'hover:to-emerald-500');
+                icon.innerText = '▶';
+                txt.innerText = 'TOCAR';
+                document.getElementById('beat-counter').innerText = "1";
+            }
+        }
+
+        function toggleMetronome() {
+            unlockAudio();
+            initAudio();
+            isMetronomeOn = !isMetronomeOn;
+            const btn = document.getElementById('metronomeBtn');
+            if(isMetronomeOn) {
+                btn.classList.add('btn-metronome-on');
+                btn.classList.remove('bg-slate-700');
+            } else {
+                btn.classList.remove('btn-metronome-on');
+                btn.classList.add('bg-slate-700');
+            }
+        }
+
+        function setBPM(newBpm) {
+            bpm = newBpm;
+            document.getElementById('bpm').value = bpm;
+            document.getElementById('bpmDisplay').innerText = bpm;
+        }
+
+        function loadLessonRhythm(part) {
+            // Limpa tudo
+            grid.crash.fill(0); grid.hihat.fill(0); grid.snare.fill(0); grid.kick.fill(0);
+            
+            if (part === 'verso') { 
+                // PASSO 1: Verso Base (Bumbo no 1, 'E' do 2, e 3)
+                grid.hihat = [1,1,1,1,1,1,1,1]; 
+                grid.snare = [0,0,1,0,0,0,1,0]; 
+                grid.kick  = [1,0,0,1,1,0,0,0]; 
+                setBPM(72);
+            } else if (part === 'virada') { 
+                // PASSO 2: A Virada (Para de bater chimbal e rufa a caixa no 3 e 4)
+                grid.hihat = [1,1,1,1,0,0,0,0]; // Chimbal só nos tempos 1 e 2
+                grid.snare = [0,0,1,0,1,1,1,1]; // Caixa marca no 2, depois rufa 3, 3e, 4, 4e
+                grid.kick  = [1,0,0,0,0,0,0,0]; // Bumbo só no 1 pra marcar
+                setBPM(72);
+            } else if (part === 'refrao') { 
+                // PASSO 3: Refrão (Igual ao verso, mas EXPLODE o prato no tempo 1)
+                grid.crash = [1,0,0,0,0,0,0,0]; // CRASH no tempo 1
+                grid.hihat = [0,1,1,1,1,1,1,1]; // Chimbal continua do 1e em diante
+                grid.snare = [0,0,1,0,0,0,1,0]; 
+                grid.kick  = [1,0,0,1,1,0,0,0]; 
+                setBPM(72); 
+            }
+            render();
+        }
+
+        // Eventos
+        document.getElementById('playBtn').onclick = play;
+        document.getElementById('metronomeBtn').onclick = toggleMetronome;
+        document.getElementById('clearBtn').onclick = () => { grid.crash.fill(0); grid.hihat.fill(0); grid.snare.fill(0); grid.kick.fill(0); render(); };
+        document.getElementById('bpm').oninput = (e) => { setBPM(e.target.value); };
+
+        // Inicialização
+        render();
+        loadLessonRhythm('verso'); // Inicia no Passo 1
+    </script>
+</body>
+</html>
